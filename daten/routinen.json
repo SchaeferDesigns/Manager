@@ -1,0 +1,8 @@
+[
+  {"id": "wiederholen", "titel": "Heutige Fächer kurz wiederholen", "art": "lernen", "tage": "schultage", "dauer": 20, "aktiv": true,
+   "notiz": "Hefteinträge von heute durchsehen. 20 Minuten am selben Tag sparen später Stunden vor der Klausur."},
+  {"id": "social-media", "titel": "Social Media: Zahlen, Video, Posten", "art": "business", "tage": "alle", "dauer": 60, "aktiv": true,
+   "notiz": "Ablauf wie in der Social-Media-Sitzung. Posten vor „Bildschirm aus“ oder in TikTok planen."},
+  {"id": "wochenplanung", "titel": "Wochenplanung mit dem Manager", "art": "privat", "tage": ["so"], "dauer": 20, "aktiv": true,
+   "notiz": "Neue Hausaufgaben, Klausuren und Termine an Claude geben. Woche durchsehen."}
+]

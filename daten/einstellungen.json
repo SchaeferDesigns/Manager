@@ -1,0 +1,43 @@
+{
+  "stand": "2026-12-07",
+  "schlaf": {
+    "zielStunden": 8,
+    "einschlafMin": 15,
+    "bildschirmAusMin": 30,
+    "freiTagAufstehen": "8:00"
+  },
+  "tag": {
+    "morgenMin": 25,
+    "zurHaltestelleMin": 10,
+    "mittagessen": {"start": "12:30", "dauer": 45},
+    "abendessen": {"start": "19:00", "dauer": 30}
+  },
+  "business": {
+    "minSchultag": 60,
+    "maxSchultag": 120,
+    "langerTagAbMin": 360,
+    "minSchultagLang": 120,
+    "maxSchultagLang": 180,
+    "minFreierTag": 180,
+    "maxFreierTag": 360,
+    "maxBlock": 90
+  },
+  "lernen": {
+    "maxBlock": 45,
+    "maxProFachUndTag": 90,
+    "klausurStandardMin": 240,
+    "klausurVerteilung": [
+      {"tageVorher": 7, "anteil": 0.15},
+      {"tageVorher": 5, "anteil": 0.15},
+      {"tageVorher": 3, "anteil": 0.2},
+      {"tageVorher": 2, "anteil": 0.25},
+      {"tageVorher": 1, "anteil": 0.25}
+    ]
+  },
+  "freizeit": {
+    "minSchultag": 45,
+    "minFreierTag": 120
+  },
+  "pauseNachMin": 45,
+  "pauseMin": 10
+}

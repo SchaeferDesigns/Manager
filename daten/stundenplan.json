@@ -1,0 +1,56 @@
+{
+  "stand": "2026-09-14",
+  "quelle": "Vault: Privat/Schule/Stundenplan K1 2026-27 und Schulweg Bus",
+  "schule": "Hans-Baldung-Gymnasium, K1",
+  "stunden": {
+    "1": ["7:45", "8:30"], "2": ["8:35", "9:20"], "3": ["9:35", "10:20"], "4": ["10:25", "11:10"],
+    "5": ["11:20", "12:05"], "6": ["12:10", "12:55"], "7": ["13:25", "14:10"], "8": ["14:10", "14:55"],
+    "9": ["15:00", "15:45"], "10": ["15:50", "16:35"], "11": ["16:35", "17:20"]
+  },
+  "faecher": {
+    "BIO": "Biologie", "GEO": "Geographie", "E3": "Englisch", "d2": "Deutsch", "m1": "Mathematik",
+    "ph": "Physik", "g2": "Geschichte", "re": "Religion", "psy1": "Psychologie", "bk2": "Bildende Kunst", "s2": "Sport"
+  },
+  "tage": {
+    "mo": [
+      {"std": 3, "fach": "E3", "raum": "207"}, {"std": 4, "fach": "BIO", "raum": "N06"},
+      {"std": 5, "fach": "bk2", "raum": "200"}, {"std": 6, "fach": "bk2", "raum": "200"},
+      {"std": 8, "fach": "GEO", "raum": "V04"}, {"std": 9, "fach": "GEO", "raum": "V04"},
+      {"std": 10, "fach": "s2", "raum": "SPA"}, {"std": 11, "fach": "s2", "raum": "SPA"}
+    ],
+    "di": [
+      {"std": 3, "fach": "E3", "raum": "207"}, {"std": 4, "fach": "E3", "raum": "207"},
+      {"std": 5, "fach": "m1", "raum": "203"}, {"std": 6, "fach": "m1", "raum": "203"},
+      {"std": 8, "fach": "ph", "raum": "N11"}, {"std": 9, "fach": "ph", "raum": "N11"}
+    ],
+    "mi": [
+      {"std": 1, "fach": "psy1", "raum": "203"}, {"std": 2, "fach": "psy1", "raum": "203"},
+      {"std": 3, "fach": "d2", "raum": "N23"}, {"std": 4, "fach": "d2", "raum": "N23"},
+      {"std": 5, "fach": "GEO", "raum": "V04"}, {"std": 6, "fach": "GEO", "raum": "V04"},
+      {"std": 10, "fach": "ph", "raum": "N11", "nurA": true}, {"std": 11, "fach": "ph", "raum": "N11", "nurA": true}
+    ],
+    "do": [
+      {"std": 1, "fach": "GEO", "raum": "V04", "nurA": true}, {"std": 2, "fach": "GEO", "raum": "V04", "nurA": true},
+      {"std": 3, "fach": "d2", "raum": "N23"}, {"std": 4, "fach": "m1", "raum": "203"},
+      {"std": 5, "fach": "BIO", "raum": "N03"}, {"std": 6, "fach": "BIO", "raum": "N03"},
+      {"std": 8, "fach": "re", "raum": "007"}, {"std": 9, "fach": "re", "raum": "007"}
+    ],
+    "fr": [
+      {"std": 1, "fach": "BIO", "raum": "N01"}, {"std": 2, "fach": "BIO", "raum": "N01"},
+      {"std": 3, "fach": "E3", "raum": "207"}, {"std": 4, "fach": "E3", "raum": "207"},
+      {"std": 5, "fach": "g2", "raum": "007"}, {"std": 6, "fach": "g2", "raum": "007"}
+    ]
+  },
+  "schulweg": {
+    "hin": [
+      {"beginn": "7:45", "aufstehen": "6:00", "bus": "6:39", "an": "7:15"},
+      {"beginn": "9:35", "aufstehen": "8:00", "bus": "8:39", "an": "9:15"}
+    ],
+    "rueck": [
+      {"schluss": "12:55", "bus": "13:05", "zuhause": "13:45"},
+      {"schluss": "15:45", "bus": "16:05", "zuhause": "16:45"},
+      {"schluss": "17:20", "bus": "17:35", "zuhause": "18:15"}
+    ],
+    "ankommenMin": 30
+  }
+}
