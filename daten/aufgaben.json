@@ -1,7 +1,28 @@
 [
-  {"id": "b-weihnachtsaktion", "titel": "Weihnachtsaktion: ja oder nein entscheiden", "art": "business", "faellig": "2026-12-09", "dauer": 30, "prioritaet": 1,
-   "notiz": "Offener Punkt im Vault (SchaeferDesigns). Bauen wäre in den Weihnachtsferien ab 23.12."},
-  {"id": "b-kunden-status", "titel": "Status der Kundenprojekte bestätigen", "art": "business", "faellig": "2026-12-13", "dauer": 45, "prioritaet": 2,
-   "notiz": "Alle stehen im Vault auf Entwurf."},
-  {"id": "b-livegang", "titel": "Livegang-Listen klären: Rudi Härter, K und S, MSE", "art": "business", "faellig": "2026-12-20", "dauer": 60, "prioritaet": 2}
+  {
+    "id": "b-weihnachtsaktion",
+    "titel": "Weihnachtsaktion: ja oder nein entscheiden",
+    "art": "business",
+    "faellig": "2026-12-12",
+    "dauer": 30,
+    "prioritaet": 1,
+    "notiz": "Offener Punkt im Vault (SchaeferDesigns). Wegen Bio-LK-Klausur vom 9.12. auf Sa 12.12. verschoben. Bauen wäre in den Weihnachtsferien ab 23.12."
+  },
+  {
+    "id": "b-kunden-status",
+    "titel": "Status der Kundenprojekte bestätigen",
+    "art": "business",
+    "faellig": "2026-12-13",
+    "dauer": 45,
+    "prioritaet": 2,
+    "notiz": "Alle stehen im Vault auf Entwurf."
+  },
+  {
+    "id": "b-livegang",
+    "titel": "Livegang-Listen klären: Rudi Härter, K und S, MSE",
+    "art": "business",
+    "faellig": "2026-12-20",
+    "dauer": 60,
+    "prioritaet": 2
+  }
 ]

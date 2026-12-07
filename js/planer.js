@@ -391,6 +391,9 @@ export function erstellePlaner(daten, lokal = {}) {
     for (const a of muss.filter((a) => a.art === 'business')) {
       plane(a, Infinity, { ueberfaellig: letzterTag(a) < d, ohneDeckel: true });
     }
+    // In der Klausurphase gilt: erst wenn das Lernen komplett verplant ist, kommen Routinen und Business dran.
+    const lernenOffen = klausurphase && offen.some((a) => nahDran(a) && (rest.get(a.id) ?? 0) > 0);
+    if (lernenOffen) routinen.length = 0;
     // 3. Feste Routinen außer Business (Wiederholen, Wochenplanung).
     for (const r of routinen.filter((r) => r.art !== 'business')) planeRoutine(r);
     // 4. Business-Minimum: erst die Routine, dann Aufgaben nach Frist.

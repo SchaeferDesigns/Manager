@@ -1,4 +1,10 @@
 [
-  {"id": "k-bio-2026-12-10", "fach": "BIO", "datum": "2026-12-10", "lernMinuten": 300,
-   "notiz": "Am 7.12. gemeldet, noch nichts gelernt. Di und Mi haben Vorrang."}
+  {
+    "id": "k-bio-2026-12-10",
+    "fach": "BIO",
+    "datum": "2026-12-10",
+    "lernMinuten": 540,
+    "notiz": "Leistungskurs. Am 7.12. gemeldet, noch nichts gelernt. Di so viel wie geht, Mi ganzer Lerntag.",
+    "thema": "LK"
+  }
 ]
