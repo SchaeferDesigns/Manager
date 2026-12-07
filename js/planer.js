@@ -3,7 +3,7 @@
 // Grundsatz: Schlaf ist fest. Die Bettzeit ergibt sich aus der Aufstehzeit am nächsten Tag.
 // Schule und Busse sind fest. Alles andere wird in die freien Fenster dazwischen gelegt.
 
-import { WT, plusTage, wochentag, montag, min, uhr, runden5, datumKurz } from './zeit.js';
+import { WT, plusTage, wochentag, montag, min, uhr, runden5, datumKurz, tageZwischen } from './zeit.js';
 
 export const ARTEN = {
   schlaf: { name: 'Schlaf', icon: 'moon' },
@@ -327,6 +327,27 @@ export function erstellePlaner(daten, lokal = {}) {
       rest.set(a.id, r);
       return gemacht;
     }
+    // Alle offenen Einheiten einer Klausur als einen Block planen (ein Haken, saubere 45-Minuten-Blöcke).
+    function planeKlausur(einheiten, maxHeute) {
+      const liste = einheiten.sort((a, b) => (a.ab < b.ab ? -1 : 1));
+      const vorlage = liste[0];
+      let gemacht = 0;
+      while (gemacht < maxHeute) {
+        const gesamt = liste.reduce((s, a) => s + (rest.get(a.id) ?? 0), 0);
+        const wunsch = Math.min(gesamt, E.lernen.maxBlock, maxHeute - gemacht);
+        if (wunsch <= 0) break;
+        const slot = f.nimm(wunsch);
+        if (!slot) break;
+        let dauer = slot.ende - slot.start;
+        geplant.push({ ...slot, art: 'lernen', titel: vorlage.titel, unter: vorlage.unter, typ: 'aufgabe', ref: vorlage.gruppe });
+        gemacht += dauer;
+        for (const a of liste) {
+          const r = rest.get(a.id) ?? 0, t = Math.min(r, dauer);
+          rest.set(a.id, r - t); dauer -= t;
+          heuteProAufgabe[a.id] = (heuteProAufgabe[a.id] || 0) + t;
+        }
+      }
+    }
     function planeRoutine(r) {
       // Kurze Routinen nicht zerstückeln: entweder ganz oder im nächsten passenden Fenster.
       const slot = f.nimm(r.dauer, r.dauer <= 30 ? r.dauer : 15);
@@ -343,26 +364,41 @@ export function erstellePlaner(daten, lokal = {}) {
     // Hausaufgaben und Klausur-Lernen nach der Stunde bzw. Klausur zu planen, bringt nichts mehr.
     const zuSpaet = (a) => VOR_DEM_TAG.has(a.art) && a.faellig && a.faellig <= d;
     const offen = aufgaben.filter((a) => (rest.get(a.id) ?? 0) > 0 && (!a.ab || a.ab <= d) && !zuSpaet(a));
+    // Klausurphase: In den letzten Tagen vor einer Klausur kommt das Lernen vor allem anderen.
+    const nahDran = (a) => a.ausKlausur && a.faellig > d && tageZwischen(d, a.faellig) <= (E.lernen.klausurphaseTage ?? 2);
+    const klausurphase = offen.some(nahDran);
+    const schulVorBusiness = (a) => (a.art === 'business' ? 1 : 0);
     const nachFrist = (a, b) => {
       const la = letzterTag(a) || '9999', lb = letzterTag(b) || '9999';
       if (la !== lb) return la < lb ? -1 : 1;
+      if (schulVorBusiness(a) !== schulVorBusiness(b)) return schulVorBusiness(a) - schulVorBusiness(b);
       return (a.prioritaet || 2) - (b.prioritaet || 2);
     };
     const routinen = routinenAm(d, info);
 
-    // 1. Was heute fertig werden muss (oder schon überfällig ist).
-    for (const a of offen.filter((a) => letzterTag(a) && letzterTag(a) <= d).sort(nachFrist)) {
+    // 1. Was heute fertig werden muss (oder schon überfällig ist): erst Schule, dann (nach dem Klausur-Lernen) Business.
+    const muss = offen.filter((a) => letzterTag(a) && letzterTag(a) <= d && !(klausurphase && nahDran(a))).sort(nachFrist);
+    for (const a of muss.filter((a) => a.art !== 'business')) {
       plane(a, Infinity, { ueberfaellig: letzterTag(a) < d, ohneDeckel: true });
     }
-    // 2. Klausur-Lerneinheiten, die für heute vorgesehen sind.
+    // 2. Klausur-Lerneinheiten: in der Klausurphase alles, was noch offen ist, sonst die für heute vorgesehenen.
+    if (klausurphase) {
+      const gruppen = {};
+      for (const a of offen.filter(nahDran)) (gruppen[a.gruppe] = gruppen[a.gruppe] || []).push(a);
+      for (const g of Object.values(gruppen).sort((x, y) => (x[0].faellig < y[0].faellig ? -1 : 1))) planeKlausur(g, E.lernen.klausurphaseMaxProTag ?? 240);
+    }
     for (const a of offen.filter((a) => a.ausKlausur && a.ab === d)) plane(a);
+    for (const a of muss.filter((a) => a.art === 'business')) {
+      plane(a, Infinity, { ueberfaellig: letzterTag(a) < d, ohneDeckel: true });
+    }
     // 3. Feste Routinen außer Business (Wiederholen, Wochenplanung).
     for (const r of routinen.filter((r) => r.art !== 'business')) planeRoutine(r);
     // 4. Business-Minimum: erst die Routine, dann Aufgaben nach Frist.
     for (const r of routinen.filter((r) => r.art === 'business')) planeRoutine(r);
+    const bMinHeute = klausurphase ? 0 : bMin;
     for (const a of offen.filter((a) => a.art === 'business').sort(nachFrist)) {
-      if (businessHeute >= bMin) break;
-      plane(a, bMin - businessHeute);
+      if (businessHeute >= bMinHeute) break;
+      plane(a, bMinHeute - businessHeute);
     }
     // 5. Schule und Privat nach Frist, mit Deckel pro Tag, damit Lernen verteilt bleibt.
     const schulisch = offen.filter((a) => a.art !== 'business').sort(nachFrist);
@@ -382,8 +418,8 @@ export function erstellePlaner(daten, lokal = {}) {
     }
 
     // 7. Kein konkretes Business mehr offen, Minimum aber nicht erreicht: freier Business-Block.
-    while (businessHeute < bMin) {
-      const slot = f.nimm(Math.min(E.business.maxBlock, bMin - businessHeute));
+    while (businessHeute < bMinHeute) {
+      const slot = f.nimm(Math.min(E.business.maxBlock, bMinHeute - businessHeute));
       if (!slot) break;
       geplant.push({ ...slot, art: 'business', titel: 'Business-Block', unter: 'Akquise, Kundenprojekt oder nächster offener Punkt', typ: 'routine', ref: 'business-block' });
       businessHeute += slot.ende - slot.start;
@@ -400,6 +436,10 @@ export function erstellePlaner(daten, lokal = {}) {
     if (info.ferien) hinweise.push({ art: 'info', text: `${info.ferien}: keine Schule.` });
     if (info.feiertag) hinweise.push({ art: 'info', text: `${info.feiertag}: keine Schule.` });
     for (const b of geplant.filter((b) => b.ueberfaellig)) hinweise.push({ art: 'warnung', text: `Überfällig: ${b.titel}` });
+    if (klausurphase) {
+      const k = [...new Set(offen.filter(nahDran).map((a) => a.unter))].join(', ');
+      hinweise.push({ art: 'info', text: `Klausurphase (${k}): Lernen kommt zuerst, Business nur, wenn danach noch Zeit ist.` });
+    }
 
     return { datum: d, info, auf: g.auf, licht: g.licht, bett: g.bett, abend: g.abend, bloecke, hinweise, businessHeute };
   }
@@ -413,6 +453,16 @@ export function erstellePlaner(daten, lokal = {}) {
     for (const a of aufgaben) {
       const done = log.filter((l) => l.ref === a.id && (l.datum < start || (neu && l.datum === start))).reduce((s, l) => s + l.minuten, 0);
       rest.set(a.id, Math.max(0, (a.dauer || 30) - done));
+    }
+    const zaehlt = (l) => l.datum < start || (neu && l.datum === start);
+    const gruppen = {};
+    for (const a of aufgaben.filter((a) => a.gruppe)) (gruppen[a.gruppe] = gruppen[a.gruppe] || []).push(a);
+    for (const [g, liste] of Object.entries(gruppen)) {
+      let erledigt = log.filter((l) => l.ref === g && zaehlt(l)).reduce((s, l) => s + l.minuten, 0);
+      for (const a of liste.sort((x, y) => (x.ab < y.ab ? -1 : 1))) {
+        const t = Math.min(rest.get(a.id), erledigt);
+        rest.set(a.id, rest.get(a.id) - t); erledigt -= t;
+      }
     }
     const plaene = {};
     for (let i = 0; i < tage; i++) {

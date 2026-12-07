@@ -5,7 +5,7 @@
 //   node werkzeuge/plan.js --woche         7 Tage ab heute, nur Zusammenfassung
 import { readFileSync } from 'node:fs';
 import { erstellePlaner } from '../js/planer.js';
-import { heute, plusTage, uhr, dauer, datumLang } from '../js/zeit.js';
+import { heute, plusTage, uhr, dauer, datumLang, jetztMin, runden5 } from '../js/zeit.js';
 
 const lade = (n) => JSON.parse(readFileSync(new URL(`../daten/${n}.json`, import.meta.url), 'utf8'));
 const daten = Object.fromEntries(['einstellungen', 'stundenplan', 'ferien', 'aufgaben', 'pruefungen', 'routinen', 'termine'].map((n) => [n, lade(n)]));
@@ -16,7 +16,9 @@ const start = rest[0] || heute();
 const tage = woche ? 7 : Number(rest[1] || 1);
 
 const p = erstellePlaner(daten, {});
-const sim = p.simuliere(heute() <= start ? heute() : start, Math.max(1, (new Date(start) - new Date(heute())) / 864e5 + tage + 1));
+// Ab heute rechnen; der Rest von heute erst ab jetzt (so wie die App nach einer Änderung).
+const simStart = heute() <= start ? heute() : start;
+const sim = p.simuliere(simStart, Math.max(1, (new Date(start) - new Date(simStart)) / 864e5 + tage + 1), simStart === heute() ? { neuplanenAb: runden5(jetztMin()) } : {});
 for (let i = 0; i < tage; i++) {
   const d = plusTage(start, i);
   const pl = sim.plaene[d] || p.simuliere(d, 1).plaene[d];

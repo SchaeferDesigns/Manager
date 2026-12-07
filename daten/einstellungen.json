@@ -26,6 +26,8 @@
     "maxBlock": 45,
     "maxProFachUndTag": 90,
     "klausurStandardMin": 240,
+    "klausurphaseTage": 2,
+    "klausurphaseMaxProTag": 240,
     "klausurVerteilung": [
       {"tageVorher": 7, "anteil": 0.15},
       {"tageVorher": 5, "anteil": 0.15},

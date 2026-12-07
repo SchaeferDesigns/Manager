@@ -5,6 +5,8 @@ import { uhr } from '../js/zeit.js';
 
 const lade = (n) => JSON.parse(readFileSync(new URL(`../daten/${n}.json`, import.meta.url), 'utf8'));
 const daten = Object.fromEntries(['einstellungen', 'stundenplan', 'ferien', 'aufgaben', 'pruefungen', 'routinen', 'termine'].map((n) => [n, lade(n)]));
+// Tests laufen ohne die echten Aufgaben und Klausuren, damit sie unabhängig vom aktuellen Plan sind.
+daten.aufgaben = []; daten.pruefungen = [];
 let fehler = 0;
 const pruefe = (name, ist, soll) => { const ok = JSON.stringify(ist) === JSON.stringify(soll); if (!ok) fehler++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}: ${JSON.stringify(ist)}${ok ? '' : ' (soll ' + JSON.stringify(soll) + ')'}`); };
 
@@ -41,12 +43,21 @@ console.log('\nWarnungen:', sim.warnungen.map((w) => w.text));
 // Jede Aufgabe muss vor ihrer Frist geplant sein
 const zeit = {}; for (const d of Object.keys(sim.plaene)) for (const b of sim.plaene[d].bloecke) if (b.typ === 'aufgabe') zeit[b.ref] = (zeit[b.ref] || 0) + (b.ende - b.start);
 pruefe('Hausaufgabe 40 min verplant', zeit['h-test'], 40);
-pruefe('Klausur 240 min verplant', ['t7', 't5', 't3', 't2', 't1'].reduce((s, t) => s + (zeit['k-test-' + t] || 0), 0), 240);
+pruefe('Klausur 240 min verplant', ['-t7', '-t5', '-t3', '-t2', '-t1', ''].reduce((s, t) => s + (zeit['k-test' + t] || 0), 0), 240);
 // Hausaufgabe für morgen, aber heute ist kein Platz mehr: keine Planung nach der Stunde, sondern Warnung
 const p2 = erstellePlaner(daten, { aufgaben: [{ id: 'h-spaet', art: 'hausaufgabe', fach: 'E3', titel: 'x', faellig: '2026-12-08', dauer: 30 }] });
 const s2 = p2.simuliere('2026-12-07', 5, { neuplanenAb: 23 * 60 });
 pruefe('zu spät: nicht verplant', Object.values(s2.plaene).some((pl) => pl.bloecke.some((b) => b.ref === 'h-spaet')), false);
 pruefe('zu spät: Warnung', s2.warnungen.some((w) => w.ref === 'h-spaet'), true);
+// Klausurphase: Lernen vor Business, Einheiten als ein Block, abgehakte Minuten zählen
+const p3 = erstellePlaner(daten, { pruefungen: [{ id: 'k-x', fach: 'BIO', datum: '2026-12-10', lernMinuten: 300 }] });
+const s3 = p3.simuliere('2026-12-08', 3);
+const bl8 = s3.plaene['2026-12-08'].bloecke;
+pruefe('Klausurphase: erster Block nach Schule ist Lernen', bl8.find((b) => b.typ !== 'fix')?.ref, 'k-x');
+const minK = (s) => Object.values(s.plaene).flatMap((pl) => pl.bloecke).filter((b) => b.ref === 'k-x').reduce((a, b) => a + b.ende - b.start, 0);
+pruefe('Klausurphase: 300 min verplant', minK(s3), 300);
+const p4 = erstellePlaner(daten, { pruefungen: [{ id: 'k-x', fach: 'BIO', datum: '2026-12-10', lernMinuten: 300 }], log: [{ id: 'l', datum: '2026-12-08', ref: 'k-x', minuten: 90 }] });
+pruefe('Klausurphase: Häkchen vom Vortag abgezogen', minK(p4.simuliere('2026-12-09', 2)), 210);
 // Keine Überschneidungen
 for (const [d, pl] of Object.entries(sim.plaene)) { const b = pl.bloecke; for (let i = 1; i < b.length; i++) if (b[i].start < b[i - 1].ende) { fehler++; console.log('FAIL Überschneidung', d, b[i - 1].titel, b[i].titel); } }
 console.log(fehler ? `\n${fehler} Fehler` : '\nAlles ok');
