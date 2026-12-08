@@ -260,8 +260,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/anmelden') {
       // Öffnet ein eigenes Fenster mit "claude auth login". Die Anmeldung macht der Nutzer selbst im Browser.
       const exe = await findeClaude();
-      if (!exe || /["%^&|<>
-]/.test(exe)) return json(res, 404, { fehler: 'Claude Code nicht gefunden.' });
+      if (!exe || /["%^&|<>\r\n]/.test(exe)) return json(res, 404, { fehler: 'Claude Code nicht gefunden.' });
       if (process.platform === 'win32') {
         spawn('cmd.exe', ['/d', '/s', '/c', `start "Claude anmelden" "${exe}" auth login`], { env: umgebung(), detached: true, stdio: 'ignore', windowsHide: false }).unref();
       } else {
