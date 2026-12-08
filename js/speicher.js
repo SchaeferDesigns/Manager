@@ -4,9 +4,11 @@
 const DATEIEN = ['einstellungen', 'stundenplan', 'ferien', 'aufgaben', 'pruefungen', 'routinen', 'termine'];
 const SCHLUESSEL = 'manager.lokal.v1';
 
-export async function ladeDaten() {
+// Läuft die Manager-Brücke auf diesem PC, kommen die Daten direkt aus dem Projektordner.
+// So sind Änderungen des Managers sofort sichtbar, nicht erst nach dem Deploy.
+export async function ladeDaten(basis = '') {
   const eintraege = await Promise.all(DATEIEN.map(async (n) => {
-    const r = await fetch(`daten/${n}.json`, { cache: 'no-cache' });
+    const r = await fetch(`${basis}${basis ? '/' : ''}daten/${n}.json`, { cache: 'no-cache' });
     if (!r.ok) throw new Error(`daten/${n}.json fehlt (${r.status})`);
     return [n, await r.json()];
   }));

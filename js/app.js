@@ -2,9 +2,10 @@ import { I } from './icons.js';
 import * as Z from './zeit.js';
 import { erstellePlaner, ARTEN } from './planer.js';
 import { ladeDaten, ladeLokal, speichereLokal, leereLokal, tiefMischen, neueId } from './speicher.js';
+import { erstelleChat, brueckeStatus, brueckeBekannt, BRUECKE } from './chat.js';
 
 const TAGE_VORAUS = 28;
-const st = { view: 'heute', tag: Z.heute(), daten: null, lokal: ladeLokal(), planer: null, sim: null, heute: Z.heute() };
+const st = { view: 'heute', tag: Z.heute(), daten: null, lokal: ladeLokal(), planer: null, sim: null, heute: Z.heute(), bruecke: null, chat: null };
 const $main = document.getElementById('main');
 const $nav = document.getElementById('nav');
 
@@ -60,6 +61,20 @@ function toast(text) {
   t.classList.add('zeigen');
   clearTimeout(toast.t);
   toast.t = setTimeout(() => t.classList.remove('zeigen'), 2400);
+}
+
+// Läuft die Brücke, kommen die Daten frisch aus dem Projektordner, sonst vom Server.
+async function datenHolen() {
+  st.bruecke = brueckeBekannt() ? await brueckeStatus(800) : null;
+  if (st.bruecke) { try { return await ladeDaten(BRUECKE); } catch { /* Brücke zu alt oder weg */ } }
+  return ladeDaten();
+}
+async function neuLaden(meldung) {
+  try {
+    st.daten = await datenHolen();
+    if (datenGeaendert()) { abJetztPlanen(); speichereLokal(st.lokal); if (meldung) toast(meldung); }
+    neuBerechnen(); render();
+  } catch { /* offline: alter Stand bleibt */ }
 }
 
 // ---------- Navigation ----------
@@ -138,6 +153,8 @@ function summen(plan) {
 }
 
 // ---------- Ansicht: Tag ----------
+const ringZeit = (m) => (m = Math.round(m), m < 60 ? `<b>${m}</b><span>min noch</span>` : `<b>${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}</b><span>Std. noch</span>`);
+
 function viewHeute() {
   const d = st.tag;
   const plan = planFuer(d);
@@ -156,11 +173,16 @@ function viewHeute() {
       const anteil = Math.min(1, (jetzt - cur.start) / (cur.ende - cur.start));
       jetztKarte = `
         <section class="karte jetzt-karte a-${cur.art}">
-          <div class="ueber">${I('play')} Jetzt · noch ${Z.dauer(cur.ende - jetzt)}</div>
-          <div class="gross">${esc(cur.titel)}</div>
-          ${cur.unter ? `<div class="unter">${esc(cur.unter)}</div>` : ''}
-          <div class="fortschritt"><i style="width:${(anteil * 100).toFixed(1)}%"></i></div>
-          ${next ? `<div class="naechstes">${I('right')} Danach um ${Z.uhr(next.start)}: <b>${esc(next.titel)}</b></div>` : ''}
+          <div>
+            <div class="ueber">${I('play')} Jetzt</div>
+            <div class="gross">${esc(cur.titel)}</div>
+            ${cur.unter ? `<div class="unter">${esc(cur.unter)}</div>` : ''}
+            ${next ? `<div class="naechstes">${I('right')} Danach um ${Z.uhr(next.start)}: <b>${esc(next.titel)}</b></div>` : ''}
+          </div>
+          <div class="ring" role="img" aria-label="Noch ${Z.dauer(cur.ende - jetzt)}">
+            <svg viewBox="0 0 92 92"><circle class="ring-bg" cx="46" cy="46" r="38"/><circle class="ring-fg" cx="46" cy="46" r="38" pathLength="100" stroke-dasharray="${(anteil * 100).toFixed(1)} 100"/></svg>
+            <div>${ringZeit(cur.ende - jetzt)}</div>
+          </div>
         </section>`;
     }
   }
@@ -206,7 +228,7 @@ function viewHeute() {
       <aside class="seite">
         ${schlafKarte}
         <section class="karte"><h3>Verteilung</h3><div class="stats">${statZeile}</div></section>
-        <section class="karte leise-karte"><h3>${I('message')} Etwas ändert sich?</h3><p>Sag es Claude in der Manager-Sitzung, zum Beispiel: „Ich habe Mathe-Hausaufgaben bis Donnerstag, ca. 40 Minuten.“ Der Plan rechnet dann neu.</p></section>
+        <section class="karte leise-karte"><h3>${I('sparkles')} Etwas ändert sich?</h3><p>Sag es dem Manager, zum Beispiel: „Ich habe Mathe-Hausaufgaben bis Donnerstag, ca. 40 Minuten.“ Der Plan rechnet dann neu.</p><button class="knopf" data-act="chat">${I('message')} Manager fragen</button></section>
       </aside>
     </div>`;
 }
@@ -428,6 +450,29 @@ function viewSchlaf() {
 }
 
 // ---------- Ansicht: Manager ----------
+function brueckeKarte() {
+  const b = st.bruecke;
+  const zustand = !b ? ['aus', 'Brücke aus', 'Der Chat läuft über Claude Code auf deinem PC, mit deinem Claude-Abo. Keine API-Kosten.']
+    : !b.bereit ? ['warn', 'Brücke läuft, Claude nicht angemeldet', b.grund || 'Einmal anmelden, dann läuft der Chat.']
+    : ['an', `Verbunden · Claude ${b.modell || ''} über dein Abo`, 'Der Manager liest und ändert die Daten direkt im Projektordner. Änderungen siehst du sofort.'];
+  return `
+    <section class="karte bruecke-karte">
+      <h3>${I('plug')} Manager-Brücke</h3>
+      <div class="bruecke-status"><span class="punkt-${zustand[0]}"></span><b>${esc(zustand[1])}</b></div>
+      <p>${esc(zustand[2])}</p>
+      ${!b ? `<ol class="regeln">
+        <li>Im Ordner <code>Desktop/.00000/Manager</code> doppelt auf <b>Manager-Bruecke starten</b> klicken und das Fenster offen lassen.</li>
+        <li>Fragt der Browser nach Zugriff auf Geräte im lokalen Netzwerk: erlauben.</li>
+        <li>Am Handy geht der Chat noch nicht. Das kommt später.</li>
+      </ol>` : ''}
+      <div class="knopf-reihe">
+        ${b && !b.bereit ? `<button class="knopf voll" data-act="anmelden">${I('login')} Claude anmelden</button>` : ''}
+        ${b && b.bereit ? `<button class="knopf voll" data-act="chat">${I('sparkles')} Chat öffnen</button>` : ''}
+        <button class="knopf" data-act="bruecke-pruefen">${I('refresh')} Erneut prüfen</button>
+      </div>
+    </section>`;
+}
+
 function viewManager() {
   const E = st.E;
   const lokalAnzahl = st.lokal.aufgaben.length + st.lokal.pruefungen.length + st.lokal.termine.length + Object.keys(st.lokal.erledigt).length;
@@ -436,9 +481,10 @@ function viewManager() {
     <header class="kopf"><div><div class="ueber">Claude als dein Manager</div><h1>Manager</h1></div></header>
     <div class="spalten">
       <div class="haupt">
+        ${brueckeKarte()}
         <section class="karte">
           <h3>${I('message')} So arbeitest du mit dem Manager</h3>
-          <p>Öffne Claude im Ordner <code>Desktop/.00000/Manager</code> und sag einfach, was los ist. Der Manager trägt es in die Daten ein, rechnet den Plan neu und hält den Vault aktuell. Nach ein bis zwei Minuten steht es hier.</p>
+          <p>Schreib dem Manager über <b>Fragen</b> unten rechts, oder öffne Claude im Ordner <code>Desktop/.00000/Manager</code>. Sag einfach, was los ist. Der Manager trägt es in die Daten ein, rechnet den Plan neu und hält den Vault aktuell.</p>
           <ul class="beispiele">
             <li>„Deutsch-Klausur am 14. Januar, Thema Faust.“</li>
             <li>„Englisch-Hausaufgabe bis Freitag, Text lesen, 30 Minuten.“</li>
@@ -603,6 +649,9 @@ document.addEventListener('click', async (ev) => {
     st.lokal = leereLokal(); speichern(); return toast('Lokale Einträge gelöscht.');
   }
   if (a === 'ics') return icsExport();
+  if (a === 'chat') return st.chat?.oeffnen();
+  if (a === 'bruecke-pruefen') { localStorage.setItem('manager.bruecke.v1', '1'); st.bruecke = await brueckeStatus(1500); render(); return toast(st.bruecke ? 'Brücke gefunden.' : 'Brücke nicht erreichbar.'); }
+  if (a === 'anmelden') { await fetch(`${BRUECKE}/anmelden`, { method: 'POST' }).catch(() => {}); return toast('Anmeldefenster geöffnet. Danach erneut prüfen.'); }
   if (a === 'einst-zurueck') { st.lokal.einstellungen = {}; speichern(); return toast('Einstellungen aus dem Repo gelten wieder.'); }
 });
 
@@ -663,7 +712,7 @@ async function start() {
   const v = location.hash.slice(1);
   if (NAV.some(([id]) => id === v)) st.view = v;
   try {
-    st.daten = await ladeDaten();
+    st.daten = await datenHolen();
     if (datenGeaendert()) abJetztPlanen();
   } catch (e) {
     $main.innerHTML = `<div class="hinweis h-warnung">${I('alert')}<span>Daten konnten nicht geladen werden: ${esc(e.message)}</span></div>`;
@@ -677,13 +726,16 @@ async function start() {
     if (st.view === 'heute' && st.tag === st.heute && !document.querySelector('input:focus, select:focus')) render();
   }, 60000);
   // Neue Daten vom Manager holen, wenn die App wieder in den Vordergrund kommt.
-  document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState !== 'visible') return;
-    try {
-      st.daten = await ladeDaten();
-      if (datenGeaendert()) { abJetztPlanen(); speichereLokal(st.lokal); toast('Neuer Stand vom Manager.'); }
-      neuBerechnen(); render();
-    } catch { /* offline: alter Stand bleibt */ }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') neuLaden('Neuer Stand vom Manager.'); });
+  // Chat: lokaler Stand geht mit, nach jeder Antwort werden die Daten neu geladen.
+  st.chat = erstelleChat({
+    kontext: () => {
+      const l = st.lokal;
+      const leer = !l.aufgaben.length && !l.pruefungen.length && !l.termine.length && !Object.keys(l.erledigt).length && !l.schlaf.length && !l.log.length;
+      return leer ? null : { aufgaben: l.aufgaben, pruefungen: l.pruefungen, termine: l.termine, erledigt: Object.keys(l.erledigt), schlaf: l.schlaf.slice(-14), log: l.log.slice(-40), einstellungen: l.einstellungen };
+    },
+    nachFertig: () => neuLaden('Plan aktualisiert.'),
+    beiStatus: (s) => { st.bruecke = s; if (st.view === 'manager') render(); },
   });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

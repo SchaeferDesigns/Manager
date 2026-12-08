@@ -21,6 +21,13 @@ Die Web-App läuft auf GitHub Pages: https://schaeferdesigns.github.io/Manager/ 
 
 „Wie passt das rein?“: Erst `node werkzeuge/plan.js --woche` ansehen, dann mit Begründung vorschlagen. Reicht die Zeit nicht, sagen was weichen kann. **Nie am Schlaf sparen.**
 
+## Chat aus der App
+Die App hat einen Chat. Er läuft über die Manager-Brücke (`bruecke/server.js`, Port 4390) mit der Claude-Code-CLI und dem Claude-Abo des Nutzers, nie über API-Schlüssel. Nachrichten beginnen mit `[Nachricht aus der Manager-App, …]`.
+- Antworte kurz und locker auf Deutsch, wie in einem Chat. Keine langen Berichte, keine Tabellen. Höchstens ein paar Sätze oder eine kurze Liste.
+- Änderungen am Plan wie oben (daten/ ändern, testen, committen, pushen, Vault). Die App liest die Daten bei laufender Brücke direkt aus diesem Ordner, Änderungen sind also sofort sichtbar, auch vor dem Push.
+- Hängt ein „Lokaler Stand der App“ an: Er zeigt, was auf dem Gerät eingetragen oder abgehakt ist. Bei Bedarf übernehmen (siehe unten).
+- Nur ändern, was der Nutzer will. Bei Unklarem kurz zurückfragen.
+
 ## Stand aus der App übernehmen
 Der Nutzer kann in der App „Stand für Claude kopieren“ drücken und den Text einfügen. Darin:
 - `aufgaben`, `pruefungen`, `termine`: lokal eingetragen. In die Repo-Dateien übernehmen (gleiche `id` behalten).
