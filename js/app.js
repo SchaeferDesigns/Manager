@@ -87,7 +87,7 @@ const NAV = [
 ];
 function renderNav() {
   $nav.innerHTML = `
-    <div class="marke">${I('target')}<span>Manager</span></div>
+    <div class="marke"><i></i><span>Manager</span></div>
     ${NAV.map(([id, name, ic]) => `<button class="nav-btn ${st.view === id ? 'aktiv' : ''}" data-act="view" data-view="${id}">${I(ic)}<span>${name}</span></button>`).join('')}
     <div class="nav-fuss">Daten: ${esc(st.daten?.einstellungen?.stand || '')}</div>`;
 }
@@ -152,8 +152,77 @@ function summen(plan) {
   return s;
 }
 
+// ---------- Tageslicht: die Farbe der App folgt dem eigenen Tag ----------
+function phase() {
+  const p = st.sim?.plaene[st.heute];
+  if (!p) return 'tag';
+  const j = Z.jetztMin();
+  if (j < p.auf || j >= p.licht) return 'nacht';
+  if (j >= p.abend - 90) return 'abend';
+  if (j < p.auf + 150) return 'morgen';
+  return 'tag';
+}
+
 // ---------- Ansicht: Tag ----------
-const ringZeit = (m) => (m = Math.round(m), m < 60 ? `<b>${m}</b><span>min noch</span>` : `<b>${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}</b><span>Std. noch</span>`);
+const kurz = (t) => String(t || '').replace(/^Lernen: /, '').replace(' · ', ' ');
+const tok = (art, inhalt, icon) => `<span class="tok a-${art}">${icon ? I(icon) : '<i></i>'}${inhalt}</span>`;
+const zuTun = (b) => (b.typ === 'aufgabe' || b.typ === 'routine' || b.art === 'termin') && !['frei', 'pause', 'essen', 'schlaf'].includes(b.art);
+
+// Der Tag in einem Satz, mit den wichtigen Dingen als farbige Marken.
+function tagesSatz(plan, d, istHeute, jetzt) {
+  const licht = tok('schlaf', Z.uhr(plan.licht), 'moon');
+  const s = summen(plan);
+  if (!istHeute) {
+    const schule = plan.bloecke.find((b) => b.art === 'schule');
+    const teile = [];
+    teile.push(schule ? `Schule bis ${tok('schule', Z.uhr(schule.ende), 'school')}` : 'Kein Unterricht');
+    if (s.lernen) teile.push(`${tok('lernen', Z.dauer(s.lernen), 'book')} Lernen`);
+    if (s.business) teile.push(`${tok('business', Z.dauer(s.business), 'briefcase')} Business`);
+    const liste = teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile[teile.length - 1]}` : teile[0];
+    return `${liste}. Wecker ${tok('schlaf', Z.uhr(plan.auf), 'alarm')}, Licht aus ${licht}.`;
+  }
+  if (jetzt < plan.auf) return `Eigentlich schläfst du noch. Wecker um ${tok('schlaf', Z.uhr(plan.auf), 'alarm')}.`;
+  if (jetzt >= plan.abend) return `Bildschirm aus. Um ${licht} ist Licht aus, morgen klingelt der Wecker um ${tok('schlaf', Z.uhr(st.planer.aufstehen(Z.plusTage(d, 1))), 'alarm')}.`;
+  const h = new Date().getHours();
+  const gruss = h < 11 ? 'Guten Morgen.' : h < 17 ? 'Hey.' : 'Guten Abend.';
+  const cur = plan.bloecke.find((b) => b.start <= jetzt && jetzt < b.ende);
+  const gruppen = [];
+  for (const b of plan.bloecke.filter((x) => x.ende > jetzt && zuTun(x) && !istErledigt(x.key))) {
+    const k = `${b.art}|${kurz(b.titel)}`;
+    const g = gruppen.find((x) => x.k === k);
+    if (g) g.n++; else gruppen.push({ k, art: b.art, titel: kurz(b.titel), n: 1 });
+  }
+  const marken = gruppen.slice(0, 2).map((g) => tok(g.art, `${g.n > 1 ? g.n + '× ' : ''}${esc(g.titel)}`, ARTEN[g.art]?.icon));
+  const mehr = gruppen.length - 2;
+  let rest = '';
+  if (marken.length) rest = `${cur?.art === 'schule' ? 'Danach noch' : 'Noch'} ${marken.join(mehr > 0 ? ', ' : ' und ')}${mehr > 0 ? ` und ${mehr} mehr` : ''}.`;
+  else rest = 'Für heute ist nichts mehr offen.';
+  const schule = cur?.art === 'schule' ? ` Schule bis ${tok('schule', Z.uhr(cur.ende), 'school')}.` : '';
+  return `${gruss}${schule} ${rest} Licht aus um ${licht}.`;
+}
+
+function wochenStreifen(d) {
+  const mo = Z.montag(d);
+  const klausuren = [...(st.daten.pruefungen || []), ...st.lokal.pruefungen].filter((k) => !k.erledigt && !st.lokal.erledigt[k.id]);
+  return `<nav class="streifen" aria-label="Tage dieser Woche">${Array.from({ length: 7 }, (_, i) => {
+    const t = Z.plusTage(mo, i);
+    const p = planFuer(t);
+    const ch = p.bloecke.filter((b) => b.typ === 'aufgabe' || b.typ === 'routine');
+    const anteil = ch.length ? ch.filter((b) => istErledigt(b.key)).length / ch.length : 0;
+    const klausur = klausuren.find((k) => k.datum === t);
+    return `
+      <button class="s-tag ${t === d ? 'gewaehlt' : ''} ${t === st.heute ? 'ist-heute' : ''} ${t < st.heute ? 'war' : ''}" data-act="gehe-tag" data-datum="${t}" aria-label="${Z.datumLang(t)}${klausur ? ', Klausur' : ''}">
+        <span>${Z.wtKurz(t)}</span>
+        <span class="s-ring">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" class="r0"/>${anteil ? `<circle cx="20" cy="20" r="17" class="r1" pathLength="100" stroke-dasharray="${Math.round(anteil * 100)} 100"/>` : ''}</svg>
+          <b>${Z.vonIso(t).getDate()}</b>
+        </span>
+        ${klausur ? `<i class="k-punkt" title="Klausur ${esc(st.daten.stundenplan.faecher[klausur.fach] || klausur.fach)}"></i>` : '<i></i>'}
+      </button>`;
+  }).join('')}</nav>`;
+}
+
+const restZeit = (m) => (m = Math.max(1, Math.round(m)), m < 60 ? `<b>${m}</b> min` : `<b>${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}</b> Std.`);
 
 function viewHeute() {
   const d = st.tag;
@@ -161,7 +230,7 @@ function viewHeute() {
   const info = plan.info;
   const istHeute = d === st.heute;
   const jetzt = istHeute ? Z.jetztMin() : null;
-  const titel = istHeute ? 'Heute' : d === Z.plusTage(st.heute, 1) ? 'Morgen' : d === Z.plusTage(st.heute, -1) ? 'Gestern' : Z.datumKurz(d);
+  const titel = istHeute ? 'Heute' : d === Z.plusTage(st.heute, 1) ? 'Morgen' : d === Z.plusTage(st.heute, -1) ? 'Gestern' : Z.datumLang(d).split(',')[0];
   const morgenAuf = st.planer.aufstehen(Z.plusTage(d, 1));
 
   let jetztKarte = '';
@@ -169,47 +238,48 @@ function viewHeute() {
     const bl = plan.bloecke;
     const cur = bl.find((b) => b.start <= jetzt && jetzt < b.ende);
     const next = bl.find((b) => b.start > jetzt && b.art !== 'frei' && b.art !== 'pause');
-    if (cur) {
+    if (cur && cur.art !== 'schlaf') {
       const anteil = Math.min(1, (jetzt - cur.start) / (cur.ende - cur.start));
+      const checkbar = cur.typ === 'aufgabe' || cur.typ === 'routine';
       jetztKarte = `
-        <section class="karte jetzt-karte a-${cur.art}">
-          <div>
-            <div class="ueber">${I('play')} Jetzt</div>
-            <div class="gross">${esc(cur.titel)}</div>
-            ${cur.unter ? `<div class="unter">${esc(cur.unter)}</div>` : ''}
-            ${next ? `<div class="naechstes">${I('right')} Danach um ${Z.uhr(next.start)}: <b>${esc(next.titel)}</b></div>` : ''}
+        <section class="jetzt a-${cur.art}">
+          <div class="jetzt-oben">
+            <span class="live"></span><span>Jetzt bis ${Z.uhr(cur.ende)}</span>
+            <span class="jetzt-rest">noch ${restZeit(cur.ende - jetzt)}</span>
           </div>
-          <div class="ring" role="img" aria-label="Noch ${Z.dauer(cur.ende - jetzt)}">
-            <svg viewBox="0 0 92 92"><circle class="ring-bg" cx="46" cy="46" r="38"/><circle class="ring-fg" cx="46" cy="46" r="38" pathLength="100" stroke-dasharray="${(anteil * 100).toFixed(1)} 100"/></svg>
-            <div>${ringZeit(cur.ende - jetzt)}</div>
+          <div class="jetzt-titel">${esc(cur.titel)}</div>
+          ${cur.unter ? `<div class="jetzt-unter">${esc(cur.unter)}</div>` : ''}
+          <div class="balken" role="progressbar" aria-valuenow="${Math.round(anteil * 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="Fortschritt"><i style="width:${(anteil * 100).toFixed(1)}%"></i></div>
+          <div class="jetzt-unten">
+            ${next ? `<span class="danach">Danach ${Z.uhr(next.start)}<b>${esc(next.titel)}</b></span>` : '<span></span>'}
+            ${checkbar ? `<button class="knopf hell" data-act="haken" data-key="${esc(cur.key)}" data-datum="${d}">${I('check')} ${istErledigt(cur.key) ? 'Erledigt' : 'Fertig'}</button>` : ''}
           </div>
         </section>`;
     }
   }
+
   const bisAus = istHeute ? plan.abend - jetzt : null;
-  const schlafKarte = `
-    <section class="karte schlaf-karte">
-      <div class="schlaf-reihe">
-        <div><span>${I('smile')} Bildschirm aus</span><b>${Z.uhr(plan.abend)}</b></div>
-        <div><span>${I('bed')} Ins Bett</span><b>${Z.uhr(plan.bett)}</b></div>
-        <div><span>${I('moon')} Licht aus</span><b>${Z.uhr(plan.licht)}</b></div>
-        <div><span>${I('alarm')} Wecker</span><b>${Z.uhr(morgenAuf)}</b></div>
-      </div>
-      ${bisAus != null && bisAus > 0 ? `<div class="schlaf-noch">Noch ${Z.dauer(bisAus)} bis Bildschirm aus · ${st.E.schlaf.zielStunden} h Schlaf geplant</div>` : ''}
+  const nacht = [['smile', 'Bildschirm aus', plan.abend], ['bed', 'Ins Bett', plan.bett], ['moon', 'Licht aus', plan.licht], ['alarm', 'Wecker', morgenAuf]];
+  const nachtKarte = `
+    <section class="karte nacht-karte">
+      <h3>${istHeute ? 'Heute Nacht' : 'Die Nacht danach'}</h3>
+      <ol class="leiter">${nacht.map(([ic, n, m]) => `<li>${I(ic)}<span>${n}</span><b>${Z.uhr(m)}</b></li>`).join('')}</ol>
+      <p class="nacht-fuss">${st.E.schlaf.zielStunden} Stunden Schlaf${bisAus != null && bisAus > 0 ? `. Bildschirm aus in ${Z.dauer(bisAus)}` : ''}.</p>
     </section>`;
 
   const hinweise = [...plan.hinweise, ...(istHeute ? st.sim.warnungen : [])];
   const s = summen(plan);
-  const statZeile = [
-    ['schule', 'Schule'], ['lernen', 'Lernen'], ['business', 'Business'], ['freizeit', 'Freizeit'], ['frei', 'Puffer'],
-  ].filter(([k]) => s[k]).map(([k, n]) => `<div class="stat a-${k}"><i></i><span>${n}</span><b>${Z.dauer(s[k])}</b></div>`).join('');
+  const band = plan.bloecke.filter((b) => b.art !== 'pause').map((b) => {
+    const a = Math.max(0, b.start), e = Math.min(1440, b.ende);
+    return e > a ? `<i class="a-${b.art}" style="left:${(a / 14.4).toFixed(2)}%;width:${((e - a) / 14.4).toFixed(2)}%" title="${Z.uhr(a)} bis ${Z.uhr(e)}: ${esc(b.titel)}"></i>` : '';
+  }).join('');
+  const legende = [['schule', 'Schule'], ['lernen', 'Lernen'], ['business', 'Business'], ['freizeit', 'Freizeit'], ['frei', 'Puffer']]
+    .filter(([k]) => s[k]).map(([k, n]) => `<div class="stat a-${k}"><i></i><span>${n}</span><b>${Z.dauer(s[k])}</b></div>`).join('');
 
   return `
-    <header class="kopf">
-      <div>
-        <div class="ueber">${Z.datumLang(d)}</div>
-        <h1>${titel}</h1>
-        <div class="chips">${tagArt(info)}${abChip(info)}<span class="chip">${I('alarm')} ${Z.uhr(plan.auf)}</span></div>
+    <header class="tag-kopf">
+      <div class="tag-meta">
+        <b>${titel}</b><span>${Z.datumLang(d).split(', ')[1]}</span>${tagArt(info)}${abChip(info)}
       </div>
       <div class="tagnav">
         <button class="ib" data-act="tag" data-schritt="-1" aria-label="Tag zurück">${I('left')}</button>
@@ -217,6 +287,8 @@ function viewHeute() {
         <button class="ib" data-act="tag" data-schritt="1" aria-label="Tag vor">${I('right')}</button>
       </div>
     </header>
+    <h1 class="satz">${tagesSatz(plan, d, istHeute, jetzt)}</h1>
+    ${wochenStreifen(d)}
     <div class="spalten">
       <div class="haupt">
         ${jetztKarte}
@@ -226,9 +298,18 @@ function viewHeute() {
         ${istHeute ? `<div class="unten-knoepfe"><button class="knopf" data-act="neuplanen">${I('refresh')} Rest des Tages ab jetzt neu planen</button>${st.lokal.neuplanen?.[st.heute] != null ? `<button class="knopf leise" data-act="neuplanen-weg">${I('x')} Neuplanung aufheben</button>` : ''}</div>` : ''}
       </div>
       <aside class="seite">
-        ${schlafKarte}
-        <section class="karte"><h3>Verteilung</h3><div class="stats">${statZeile}</div></section>
-        <section class="karte leise-karte"><h3>${I('sparkles')} Etwas ändert sich?</h3><p>Sag es dem Manager, zum Beispiel: „Ich habe Mathe-Hausaufgaben bis Donnerstag, ca. 40 Minuten.“ Der Plan rechnet dann neu.</p><button class="knopf" data-act="chat">${I('message')} Manager fragen</button></section>
+        ${nachtKarte}
+        <section class="karte">
+          <h3>Der Tag in Farben</h3>
+          <div class="band">${band}${istHeute ? `<em style="left:${(jetzt / 14.4).toFixed(2)}%"></em>` : ''}</div>
+          <div class="band-achse"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+          <div class="stats">${legende}</div>
+        </section>
+        <section class="karte leise-karte">
+          <h3>Etwas ändert sich?</h3>
+          <p>Sag es dem Manager, zum Beispiel: „Ich habe Mathe-Hausaufgaben bis Donnerstag, ca. 40 Minuten.“ Der Plan rechnet dann neu.</p>
+          <button class="knopf" data-act="chat">${I('message')} Manager fragen</button>
+        </section>
       </aside>
     </div>`;
 }
@@ -540,6 +621,7 @@ function viewManager() {
 
 // ---------- Render ----------
 function render() {
+  document.documentElement.dataset.phase = phase();
   renderNav();
   const v = { heute: viewHeute, woche: viewWoche, aufgaben: viewAufgaben, schlaf: viewSchlaf, manager: viewManager }[st.view] || viewHeute;
   $main.innerHTML = v();

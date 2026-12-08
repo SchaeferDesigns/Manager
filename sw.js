@@ -1,5 +1,5 @@
 // Offline-Fähigkeit: erst Netz (damit neue Pläne vom Manager sofort ankommen), sonst Zwischenspeicher.
-const CACHE = 'manager-v2';
+const CACHE = 'manager-v3';
 const KERN = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'icons/icon.svg',
   'js/app.js', 'js/chat.js', 'js/planer.js', 'js/zeit.js', 'js/icons.js', 'js/speicher.js',
   'daten/einstellungen.json', 'daten/stundenplan.json', 'daten/ferien.json', 'daten/aufgaben.json',
