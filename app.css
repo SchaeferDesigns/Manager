@@ -223,7 +223,7 @@ main { padding: 30px 40px 90px 28px; max-width: 1240px; width: 100%; min-width: 
 .karte h3 { margin: 0 0 14px; font-size: 15px; font-weight: 620; display: flex; align-items: center; gap: 8px; }
 .karte h3 .ic { color: var(--leise); width: 16px; height: 16px; }
 .karte p { margin: 0 0 12px; color: var(--leise); }
-.leise-karte { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border-style: dashed; }
+.leise-karte { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .leise { color: var(--sehr-leise); }
 .klein-text { font-size: 12.5px; color: var(--sehr-leise) !important; }
 
@@ -392,9 +392,10 @@ details.karte summary { cursor: pointer; color: var(--leise); }
 #toast .ic { color: var(--gut); stroke-width: 3; }
 
 /* ---------- Chat ---------- */
+/* Am Rechner sitzt der Knopf unten in der linken Leiste und verdeckt nie Inhalt. */
 .chat-fab {
-  position: fixed; right: 24px; bottom: 24px; z-index: 30; display: flex; align-items: center; gap: 8px;
-  padding: 12px 18px 12px 15px; border-radius: 999px; border: 0; cursor: pointer; font-weight: 650;
+  position: fixed; left: 32px; bottom: 58px; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 168px; padding: 11px 16px; border-radius: 999px; border: 0; cursor: pointer; font-weight: 650; font-size: 15px;
   background: var(--licht); color: var(--dunkel);
   box-shadow: 0 14px 34px -14px color-mix(in srgb, var(--licht) 80%, transparent);
   transition: transform .2s, opacity .2s, filter .15s;
@@ -469,8 +470,9 @@ details.karte summary { cursor: pointer; color: var(--leise); }
 }
 @media (max-width: 760px) {
   #app { grid-template-columns: 1fr; }
+  /* Unten: Navigation als Pille, daneben der runde Chat-Knopf. Beide gleich hoch. */
   .nav {
-    position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px; right: 12px; top: auto; height: auto;
+    position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px; right: 84px; top: auto; height: 64px;
     flex-direction: row; justify-content: space-around; padding: 6px; border-radius: 24px; gap: 0;
     background: rgba(24, 25, 28, .72); border: 1px solid var(--rand);
     backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%);
@@ -497,8 +499,10 @@ details.karte summary { cursor: pointer; color: var(--leise); }
   .stats.drei { flex-direction: column; }
   .w-tage { grid-template-columns: repeat(7, 108px); }
   #toast { bottom: 100px; }
-  .chat-fab { right: 16px; bottom: calc(90px + env(safe-area-inset-bottom)); padding: 14px; }
+  .chat-fab { left: auto; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: 64px; height: 64px; padding: 0; }
+  .chat-fab:hover { transform: none; }
   .chat-fab span { display: none; }
+  .chat-fab .ic { width: 22px; height: 22px; }
   .chat { inset: 0; width: auto; border-radius: 0; border: 0; padding-bottom: env(safe-area-inset-bottom); background: rgba(16, 17, 19, .94); }
   body.chat-offen { overflow: hidden; }
 }

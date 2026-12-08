@@ -169,20 +169,23 @@ const tok = (art, inhalt, icon) => `<span class="tok a-${art}">${icon ? I(icon) 
 const zuTun = (b) => (b.typ === 'aufgabe' || b.typ === 'routine' || b.art === 'termin') && !['frei', 'pause', 'essen', 'schlaf'].includes(b.art);
 
 // Der Tag in einem Satz, mit den wichtigen Dingen als farbige Marken.
+// Satzbau: nach einer Marke folgt immer ein Wort, nie direkt ein Satzzeichen.
 function tagesSatz(plan, d, istHeute, jetzt) {
-  const licht = tok('schlaf', Z.uhr(plan.licht), 'moon');
+  // Geschütztes Leerzeichen: "Uhr" bleibt immer in derselben Zeile wie die Marke davor.
+  const uhr = (art, m, icon) => `${tok(art, Z.uhr(m), icon)}&nbsp;Uhr`;
+  const licht = `Um ${uhr('schlaf', plan.licht, 'moon')} ist Licht aus.`;
   const s = summen(plan);
   if (!istHeute) {
     const schule = plan.bloecke.find((b) => b.art === 'schule');
-    const teile = [];
-    teile.push(schule ? `Schule bis ${tok('schule', Z.uhr(schule.ende), 'school')}` : 'Kein Unterricht');
-    if (s.lernen) teile.push(`${tok('lernen', Z.dauer(s.lernen), 'book')} Lernen`);
-    if (s.business) teile.push(`${tok('business', Z.dauer(s.business), 'briefcase')} Business`);
+    const teile = [schule ? `Schule bis ${uhr('schule', schule.ende, 'school')}` : 'Kein Unterricht'];
+    if (s.lernen) teile.push(`${tok('lernen', Z.dauer(s.lernen), 'book')}&nbsp;Lernen`);
+    if (s.business) teile.push(`${tok('business', Z.dauer(s.business), 'briefcase')}&nbsp;Business`);
     const liste = teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile[teile.length - 1]}` : teile[0];
-    return `${liste}. Wecker ${tok('schlaf', Z.uhr(plan.auf), 'alarm')}, Licht aus ${licht}.`;
+    return `${liste}. Aufstehen um ${uhr('schlaf', plan.auf, 'alarm')}, Licht aus um ${uhr('schlaf', plan.licht, 'moon')}.`;
   }
-  if (jetzt < plan.auf) return `Eigentlich schläfst du noch. Wecker um ${tok('schlaf', Z.uhr(plan.auf), 'alarm')}.`;
-  if (jetzt >= plan.abend) return `Bildschirm aus. Um ${licht} ist Licht aus, morgen klingelt der Wecker um ${tok('schlaf', Z.uhr(st.planer.aufstehen(Z.plusTage(d, 1))), 'alarm')}.`;
+  if (jetzt < plan.auf) return `Eigentlich schläfst du noch. Der Wecker klingelt um ${uhr('schlaf', plan.auf, 'alarm')}.`;
+  if (jetzt >= plan.licht) return `Eigentlich ist schon Licht aus. Schlaf jetzt, der Wecker klingelt um ${uhr('schlaf', st.planer.aufstehen(Z.plusTage(d, 1)), 'alarm')}.`;
+  if (jetzt >= plan.abend) return `Bildschirm aus. ${licht} Morgen klingelt der Wecker um ${uhr('schlaf', st.planer.aufstehen(Z.plusTage(d, 1)), 'alarm')}.`;
   const h = new Date().getHours();
   const gruss = h < 11 ? 'Guten Morgen.' : h < 17 ? 'Hey.' : 'Guten Abend.';
   const cur = plan.bloecke.find((b) => b.start <= jetzt && jetzt < b.ende);
@@ -194,11 +197,14 @@ function tagesSatz(plan, d, istHeute, jetzt) {
   }
   const marken = gruppen.slice(0, 2).map((g) => tok(g.art, `${g.n > 1 ? g.n + '× ' : ''}${esc(g.titel)}`, ARTEN[g.art]?.icon));
   const mehr = gruppen.length - 2;
-  let rest = '';
-  if (marken.length) rest = `${cur?.art === 'schule' ? 'Danach noch' : 'Noch'} ${marken.join(mehr > 0 ? ', ' : ' und ')}${mehr > 0 ? ` und ${mehr} mehr` : ''}.`;
-  else rest = 'Für heute ist nichts mehr offen.';
-  const schule = cur?.art === 'schule' ? ` Schule bis ${tok('schule', Z.uhr(cur.ende), 'school')}.` : '';
-  return `${gruss}${schule} ${rest} Licht aus um ${licht}.`;
+  const mehrzahl = gruppen.length > 1 || gruppen[0]?.n > 1;
+  const lichtTeil = `um ${uhr('schlaf', plan.licht, 'moon')} ist Licht aus.`;
+  const schule = cur?.art === 'schule' ? ` Bis ${uhr('schule', cur.ende, 'school')} ist Schule.` : '';
+  const liste = `${marken.join(' und ')}${mehr > 0 ? ` plus ${mehr} weitere` : ''}`;
+  const rest = marken.length
+    ? (schule ? `Danach ${mehrzahl ? 'sind' : 'ist'} ${liste} dran, ${lichtTeil}` : `${liste} ${mehrzahl ? 'sind' : 'ist'} noch offen, ${lichtTeil}`)
+    : `Für heute ist nichts mehr offen, ${lichtTeil}`;
+  return `${gruss}${schule} ${rest}`;
 }
 
 function wochenStreifen(d) {
@@ -805,6 +811,7 @@ async function start() {
   // Jede Minute: Jetzt-Anzeige aktualisieren, um Mitternacht neu rechnen.
   setInterval(() => {
     if (Z.heute() !== st.heute) { if (st.tag === st.heute) st.tag = Z.heute(); neuBerechnen(); }
+    document.documentElement.dataset.phase = phase();
     if (st.view === 'heute' && st.tag === st.heute && !document.querySelector('input:focus, select:focus')) render();
   }, 60000);
   // Neue Daten vom Manager holen, wenn die App wieder in den Vordergrund kommt.
